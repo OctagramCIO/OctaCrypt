@@ -147,7 +147,9 @@ jobs:
 
   # ─── Build check ─────────────────────────────────────────────────────────
 
-    build-check:
+  build-check:
+
+
     name: Build Check
     runs-on: ubuntu-latest
 
