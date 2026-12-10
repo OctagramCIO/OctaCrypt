@@ -94,7 +94,7 @@ octacrypt decrypt doc.pdf.enc --key miClave       # recupera doc.pdf
 
 - ¿Quieres ChaCha20 en vez de AES? Agrega `--alg chacha20` **en ambos** comandos.
 
-### Opción B — Cifrado híbrido RSA (para enviar a otra persona)
+### Opción B — Cifrado híbrido X25519/RSA (para enviar a otra persona)
 
 ```bash
 # Tú (con la clave PÚBLICA de la persona que recibirá)
@@ -104,6 +104,7 @@ octacrypt hybrid-encrypt doc.pdf --pub ajena_public.pem      # crea doc.pdf.henc
 octacrypt hybrid-decrypt doc.pdf.henc --priv ajena_private.pem --password suClave
 ```
 
+El esquema (X25519 o RSA) se detecta automáticamente según la clave pública.
 `--password` solo es necesario si su clave privada está protegida; si no, omítelo.
 
 ### Opción C — Cifrado post-cuántico ML-KEM (mismo patrón, resiste a la computación cuántica)

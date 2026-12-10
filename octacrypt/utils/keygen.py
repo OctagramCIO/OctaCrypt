@@ -5,7 +5,7 @@ import os
 from cryptography.hazmat.primitives import serialization
 
 # Importación de los submódulos post-cuánticos (no re-exportados en `asymmetric/__init__`).
-from cryptography.hazmat.primitives.asymmetric import ed25519, mldsa, mlkem, rsa
+from cryptography.hazmat.primitives.asymmetric import ed25519, mldsa, mlkem, rsa, x25519
 
 
 def _write_private_file(path: str, data: bytes) -> None:
@@ -35,6 +35,11 @@ def generate_rsa(bits: int = 2048):
 
 def generate_ed25519():
     return ed25519.Ed25519PrivateKey.generate()
+
+
+def generate_x25519():
+    """Genera una clave X25519 (cifrado híbrido clásico moderno)."""
+    return x25519.X25519PrivateKey.generate()
 
 
 def generate_mlkem(variant: str = "mlkem768"):

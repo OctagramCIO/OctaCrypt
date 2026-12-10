@@ -5,7 +5,7 @@
 #
 # Modos:
 #   - Simétrico: AES-256-GCM o ChaCha20-Poly1305 con KDF (password → key)
-#   - Híbrido:   RSA-OAEP + AES-256-GCM (clave pública/privada)
+#   - Híbrido:   X25519 + HKDF + AES-256-GCM, o RSA-OAEP + AES-256-GCM
 #   - Post-cuántico: ML-KEM + AES-256-GCM (clave pública/privada)
 #   - Con firma: cifrado + firma Ed25519 opcional
 
@@ -13,7 +13,10 @@ import base64
 
 from octacrypt.algorithms.aes import AESAlgorithm
 from octacrypt.algorithms.chacha import ChaChaAlgorithm
-from octacrypt.algorithms.hybrid import HybridCipher
+from octacrypt.algorithms.hybrid_dispatch import (
+    hybrid_decrypt as _hybrid_decrypt,
+    hybrid_encrypt as _hybrid_encrypt,
+)
 from octacrypt.algorithms.mlkem import MLKEMCipher
 from octacrypt.algorithms.signer import Ed25519Signer
 from octacrypt.core import container
@@ -64,7 +67,7 @@ class MessageCipher:
 
     Soporta:
       - Modo simétrico (password): AES-256-GCM o ChaCha20-Poly1305
-      - Modo híbrido (RSA)
+      - Modo híbrido (X25519 o RSA)
       - Modo post-cuántico (ML-KEM)
       - Firma Ed25519 opcional en todos los modos
 
@@ -154,7 +157,7 @@ class MessageCipher:
         return cipher.decrypt(encrypted)
 
     # ------------------------------------------------------------------
-    # Híbrido: RSA + AES-256-GCM
+    # Híbrido: X25519 o RSA + AES-256-GCM
     # ------------------------------------------------------------------
 
     @staticmethod
@@ -164,18 +167,20 @@ class MessageCipher:
         signer: Ed25519Signer | None = None,
     ) -> bytes:
         """
-        Cifra un mensaje con cifrado híbrido RSA-OAEP + AES-256-GCM.
+        Cifra un mensaje con cifrado híbrido.
+
+        Detecta automáticamente el esquema según la clave pública:
+        X25519 (recomendado) o RSA-OAEP, ambos con AES-256-GCM.
 
         Args:
             message:        Texto o bytes a cifrar.
-            public_key_pem: Clave pública RSA en PEM.
+            public_key_pem: Clave pública X25519 o RSA en PEM.
             signer:         Ed25519Signer opcional para firmar.
         """
         if isinstance(message, str):
             message = message.encode()
 
-        cipher = HybridCipher(public_key_pem=public_key_pem)
-        payload = cipher.encrypt(message)
+        payload = _hybrid_encrypt(bytes(message), public_key_pem)
 
         if signer:
             signature = signer.sign(payload)
@@ -193,9 +198,11 @@ class MessageCipher:
         """
         Descifra un mensaje cifrado con encrypt_hybrid.
 
+        El esquema (X25519 o RSA) se detecta desde la cabecera del mensaje.
+
         Args:
             data:                 Bytes cifrados.
-            private_key_pem:      Clave privada RSA en PEM.
+            private_key_pem:      Clave privada X25519 o RSA en PEM.
             private_key_password: Contraseña de la clave privada (si aplica).
             verifier:             Ed25519Signer con clave pública para verificar.
 
@@ -204,11 +211,7 @@ class MessageCipher:
         """
         payload = _split_signed_payload(data, verifier)
 
-        cipher = HybridCipher(
-            private_key_pem=private_key_pem,
-            private_key_password=private_key_password,
-        )
-        return cipher.decrypt(payload)
+        return _hybrid_decrypt(payload, private_key_pem, private_key_password)
 
     # ------------------------------------------------------------------
     # Post-cuántico: ML-KEM + AES-256-GCM

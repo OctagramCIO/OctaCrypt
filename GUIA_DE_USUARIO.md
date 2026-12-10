@@ -189,12 +189,17 @@ Esto funciona así:
 - Solo ella puede abrirlo con su **clave privada**
 
 ```bash
+# El destinatario genera su par (X25519 recomendado; RSA también válido)
+octacrypt keygen --type x25519 --out su_clave --prompt-password
+
 # Cifrar para el destinatario
 octacrypt encrypt documento.pdf --alg hybrid --pub su_clave_public.pem
 
 # El destinatario descifra con su clave privada
-octacrypt decrypt documento.pdf.enc --alg hybrid --priv mikey_private.pem
+octacrypt decrypt documento.pdf.enc --alg hybrid --priv su_clave_private.pem --password suClave
 ```
+
+El modo híbrido detecta automáticamente si la clave es X25519 o RSA.
 
 ---
 
@@ -284,7 +289,7 @@ octacrypt pq-verify documento.pdf --pub pqsign_public.pem --sig documento.pdf.pq
 No hay forma de recuperar los archivos. La contraseña es la única llave. Guárdala en un lugar seguro.
 
 **¿Qué algoritmo debo usar?**
-Para uso general: **AES-256-GCM**. Si usas dispositivos móviles o sin aceleración de hardware: **ChaCha20-Poly1305**. Para enviar a una persona específica: **Híbrido RSA**. Para máxima resistencia al futuro (datos que deben seguir siendo secretos cuando existan computadoras cuánticas): **ML-KEM post-cuántico**. Para firmas a prueba de cuántica: **ML-DSA**.
+Para uso general: **AES-256-GCM**. Si usas dispositivos móviles o sin aceleración de hardware: **ChaCha20-Poly1305**. Para enviar a una persona específica: **Híbrido X25519** (recomendado; también acepta RSA). Para máxima resistencia al futuro (datos que deben seguir siendo secretos cuando existan computadoras cuánticas): **ML-KEM post-cuántico**. Para firmas a prueba de cuántica: **ML-DSA**.
 
 **¿Puedo abrir el archivo `.enc` en otro programa?**
 No. Solo OctaCrypt puede abrirlos. El formato es propio de OctaCrypt.

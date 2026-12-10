@@ -12,7 +12,8 @@ mod symmetric;
 
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
-use pyo3::types::PyBytes;
+use pyo3::types::{PyByteArray, PyByteArrayMethods, PyBytes};
+use zeroize::{Zeroize, Zeroizing};
 
 use dsa::MlDsaVariant;
 use envelope::Algo;
@@ -26,6 +27,28 @@ fn err(e: String) -> PyErr {
 
 fn as_bytes(py: Python<'_>, data: &[u8]) -> BytesOut {
     PyBytes::new(py, data).unbind()
+}
+
+/// Copia material secreto a Python y borra la copia nativa al terminar.
+///
+/// El `bytes` de Python es inmutable y no se puede limpiar, pero la copia
+/// intermedia en Rust (que sí controlamos) se sobrescribe con `zeroize`.
+fn secret_bytes(py: Python<'_>, data: Vec<u8>) -> BytesOut {
+    let mut secret = Zeroizing::new(data);
+    let out = PyBytes::new(py, secret.as_slice()).unbind();
+    secret.zeroize();
+    out
+}
+
+/// Sobrescribe con ceros un `bytearray` de Python usando `zeroize`.
+///
+/// Pensado para búferes mutables que contienen contraseñas o claves.
+#[pyfunction]
+fn secure_zeroize(data: &Bound<'_, PyByteArray>) -> PyResult<()> {
+    // SAFETY: no se libera el GIL ni se conserva el slice tras esta función.
+    let buf = unsafe { data.as_bytes_mut() };
+    buf.zeroize();
+    Ok(())
 }
 
 // ---------------------------------------------------------------------------
@@ -69,7 +92,7 @@ fn chacha20_decrypt(py: Python<'_>, key: &[u8], data: &[u8], aad: Option<&[u8]>)
 fn mlkem_keypair(py: Python<'_>, variant: &str) -> PyResult<(BytesOut, BytesOut)> {
     let v = MlKemVariant::from_str(variant).map_err(err)?;
     let (sk, pk) = kem::mlkem_keypair(v).map_err(err)?;
-    Ok((as_bytes(py, &sk), as_bytes(py, &pk)))
+    Ok((secret_bytes(py, sk), as_bytes(py, &pk)))
 }
 
 #[pyfunction]
@@ -81,7 +104,7 @@ fn mlkem_encapsulate(
 ) -> PyResult<(BytesOut, BytesOut)> {
     let v = MlKemVariant::from_str(variant).map_err(err)?;
     let (shared, ct) = kem::mlkem_encapsulate(v, public_key).map_err(err)?;
-    Ok((as_bytes(py, &shared), as_bytes(py, &ct)))
+    Ok((secret_bytes(py, shared), as_bytes(py, &ct)))
 }
 
 #[pyfunction]
@@ -94,7 +117,7 @@ fn mlkem_decapsulate(
 ) -> PyResult<BytesOut> {
     let v = MlKemVariant::from_str(variant).map_err(err)?;
     let shared = kem::mlkem_decapsulate(v, private_key, ciphertext).map_err(err)?;
-    Ok(as_bytes(py, &shared))
+    Ok(secret_bytes(py, shared))
 }
 
 // ---------------------------------------------------------------------------
@@ -106,7 +129,7 @@ fn mlkem_decapsulate(
 fn mldsa_keypair(py: Python<'_>, variant: &str) -> PyResult<(BytesOut, BytesOut)> {
     let v = MlDsaVariant::from_str(variant).map_err(err)?;
     let (sk, pk) = dsa::mldsa_keypair(v).map_err(err)?;
-    Ok((as_bytes(py, &sk), as_bytes(py, &pk)))
+    Ok((secret_bytes(py, sk), as_bytes(py, &pk)))
 }
 
 #[pyfunction]
@@ -131,7 +154,7 @@ fn mldsa_verify(public_key: &[u8], message: &[u8], signature: &[u8], variant: &s
 #[pyfunction]
 fn ed25519_keypair(py: Python<'_>) -> PyResult<(BytesOut, BytesOut)> {
     let (sk, pk) = sign::ed25519_keypair().map_err(err)?;
-    Ok((as_bytes(py, &sk), as_bytes(py, &pk)))
+    Ok((secret_bytes(py, sk), as_bytes(py, &pk)))
 }
 
 #[pyfunction]
@@ -213,6 +236,8 @@ fn octacrypt_native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(envelope_build_header, m)?)?;
     m.add_function(wrap_pyfunction!(envelope_is_v05, m)?)?;
     m.add_function(wrap_pyfunction!(envelope_parse_header, m)?)?;
+
+    m.add_function(wrap_pyfunction!(secure_zeroize, m)?)?;
 
     m.add_function(wrap_pyfunction!(core_version, m)?)?;
 

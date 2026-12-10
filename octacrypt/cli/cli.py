@@ -29,7 +29,7 @@ def cli():
     Comandos disponibles:
       encrypt / decrypt     → Cifrado de archivos (AES-256-GCM / ChaCha20-Poly1305)
       encrypt-dir / decrypt-dir / dir-info → Cifrado de directorios
-      hybrid-encrypt / hybrid-decrypt → Cifrado híbrido RSA + AES
+      hybrid-encrypt / hybrid-decrypt → Cifrado híbrido X25519/RSA + AES
       pq-encrypt / pq-decrypt         → Cifrado post-cuántico ML-KEM + AES
       msg-encrypt / msg-decrypt       → Cifrado de mensajes
       sign / verify         → Firmas digitales Ed25519

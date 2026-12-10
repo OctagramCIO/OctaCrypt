@@ -1,0 +1,13 @@
+[build-system]
+requires = ["maturin>=1.0,<2.0"]
+build-backend = "maturin"
+
+[project]
+name = "octacrypt-native"
+version = "0.5.0"
+description = "Núcleo criptográfico nativo de OctaCrypt (Rust + PyO3)"
+requires-python = ">=3.10"
+license = { text = "MIT OR Apache-2.0" }
+
+[tool.maturin]
+module-name = "octacrypt_native"

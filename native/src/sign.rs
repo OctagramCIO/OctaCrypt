@@ -3,6 +3,7 @@
 use ed25519_dalek::{Signer, SigningKey, Verifier, VerifyingKey};
 use getrandom::rand_core::UnwrapErr;
 use getrandom::SysRng;
+use zeroize::Zeroize;
 
 /// Genera un par (seed_privada 32B, clave_publica 32B).
 pub fn ed25519_keypair() -> Result<(Vec<u8>, Vec<u8>), String> {
@@ -23,6 +24,7 @@ pub fn ed25519_sign(private_key_seed: &[u8], message: &[u8]) -> Result<Vec<u8>, 
     let mut seed = [0u8; 32];
     seed.copy_from_slice(private_key_seed);
     let sk = SigningKey::from_bytes(&seed);
+    seed.zeroize();
     Ok(sk.sign(message).to_bytes().to_vec())
 }
 
@@ -66,5 +68,6 @@ pub fn ed25519_public_from_private(private_key_seed: &[u8]) -> Result<Vec<u8>, S
     let mut seed = [0u8; 32];
     seed.copy_from_slice(private_key_seed);
     let sk = SigningKey::from_bytes(&seed);
+    seed.zeroize();
     Ok(sk.verifying_key().to_bytes().to_vec())
 }

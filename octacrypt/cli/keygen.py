@@ -7,12 +7,13 @@ from octacrypt.utils.keygen import (
     generate_mldsa,
     generate_mlkem,
     generate_rsa,
+    generate_x25519,
     save_keys,
 )
 
 
 @click.command()
-@click.option("--type", "key_type", type=click.Choice(["rsa", "ed25519", "mlkem", "mldsa"]), required=True, help="Tipo de clave")
+@click.option("--type", "key_type", type=click.Choice(["rsa", "x25519", "ed25519", "mlkem", "mldsa"]), required=True, help="Tipo de clave")
 @click.option("--bits", default=4096, type=int, help="Tamano de clave RSA (2048 o 4096, default: 4096)")
 @click.option("--variant", default=None, help="Variante post-cuantica: mlkem768/mlkem1024 o mldsa44/mldsa65/mldsa87")
 @click.option("--out", default="key", help="Nombre base del archivo de salida")
@@ -24,7 +25,8 @@ def keygen(key_type, bits, out, password, prompt_password, variant):
 
     \b
     Tipos disponibles:
-      rsa     -> RSA 4096 bits (cifrado hibrido)
+      rsa     -> RSA 4096 bits (cifrado hibrido clasico)
+      x25519  -> X25519 (cifrado hibrido moderno, mas rapido)
       ed25519 -> Ed25519 (firmas digitales)
       mlkem   -> ML-KEM post-cuantico (cifrado hibrido)  [--variant mlkem768|mlkem1024]
       mldsa   -> ML-DSA post-cuantico (firmas digitales) [--variant mldsa44|mldsa65|mldsa87]
@@ -32,6 +34,7 @@ def keygen(key_type, bits, out, password, prompt_password, variant):
     \b
     Ejemplos:
       octacrypt keygen --type rsa --out mykey
+      octacrypt keygen --type x25519 --out mykey
       octacrypt keygen --type rsa --out mykey --prompt-password
       octacrypt keygen --type ed25519 --out signkey --password mysecret
       octacrypt keygen --type mlkem --out pqkey --variant mlkem1024
@@ -51,6 +54,9 @@ def keygen(key_type, bits, out, password, prompt_password, variant):
             raise click.BadParameter("RSA bits debe ser 2048 o 4096")
         private_key = generate_rsa(bits)
         click.echo(f"Generando clave RSA-{bits}...")
+    elif key_type == "x25519":
+        private_key = generate_x25519()
+        click.echo("Generando clave X25519...")
     elif key_type == "mlkem":
         variant = variant or "mlkem768"
         if variant not in ("mlkem768", "mlkem1024"):

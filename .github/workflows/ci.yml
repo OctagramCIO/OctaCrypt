@@ -57,6 +57,43 @@ jobs:
           name: coverage-report
           path: coverage.xml
 
+  # ─── Native core (Rust) ──────────────────────────────────────────────────
+
+  native:
+    name: Native core — Rust / PyO3
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Set up Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e .
+          pip install maturin pytest
+
+      - name: Build native wheel
+        run: |
+          maturin build --release --manifest-path native/Cargo.toml --out dist-native
+
+      - name: Install native wheel
+        run: |
+          pip install --no-deps dist-native/*.whl
+
+      - name: Run native interop tests
+        run: |
+          python -c "import octacrypt_native; print('native', octacrypt_native.__version__)"
+          pytest tests/test_native.py -v --tb=short
+
   # ─── Security check ──────────────────────────────────────────────────────
 
   security:
@@ -139,6 +176,8 @@ jobs:
           python -c "from octacrypt.algorithms.signer import Ed25519Signer; print('Ed25519 OK')"
           python -c "from octacrypt.algorithms.mlkem import MLKEMCipher; print('ML-KEM OK')"
           python -c "from octacrypt.algorithms.mldsa import MLDSASigner; print('ML-DSA OK')"
+          python -c "from octacrypt.algorithms.hybrid_x25519 import X25519HybridCipher; print('X25519 OK')"
+          python -c "from octacrypt.native import is_available; print('Native bridge OK')"
           python -c "from octacrypt.core.dir_crypto import encrypt_directory; print('DirCrypto OK')"
 
       - name: Verify CLI entry points work

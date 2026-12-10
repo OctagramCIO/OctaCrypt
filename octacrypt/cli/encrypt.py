@@ -17,7 +17,7 @@ from octacrypt.core.crypto import encrypt_file
     type=click.Choice(["aes", "chacha20", "hybrid"]),
     help="Algoritmo: aes (default), chacha20, hybrid",
 )
-@click.option("--pub", "pub_key", default=None, help="Clave publica RSA para modo hybrid")
+@click.option("--pub", "pub_key", default=None, help="Clave publica X25519 o RSA para modo hybrid")
 def encrypt(input_file, key, out, alg, pub_key):
     """
     Cifra un archivo.
@@ -26,7 +26,7 @@ def encrypt(input_file, key, out, alg, pub_key):
     Modos:
       aes      -> AES-256-GCM + Argon2id       (--key)
       chacha20 -> ChaCha20-Poly1305 + Argon2id (--key)
-      hybrid   -> RSA-OAEP + AES-256-GCM     (--pub)
+      hybrid   -> X25519 o RSA-OAEP + AES-256-GCM  (--pub)
 
     \b
     Ejemplos:
@@ -44,12 +44,13 @@ def encrypt(input_file, key, out, alg, pub_key):
         pub_path = Path(pub_key)
         if not pub_path.exists():
             raise click.ClickException(f"Clave publica no encontrada: {pub_path}")
-        from octacrypt.algorithms.hybrid import HybridCipher
+        from octacrypt.algorithms.hybrid_dispatch import hybrid_encrypt, hybrid_scheme
         output_path = Path(out) if out else input_path.with_suffix(input_path.suffix + ".enc")
         try:
-            cipher = HybridCipher(public_key_pem=pub_path.read_bytes())
-            output_path.write_bytes(cipher.encrypt(input_path.read_bytes()))
-            click.echo("Archivo cifrado con RSA-OAEP + AES-256-GCM")
+            pub_pem = pub_path.read_bytes()
+            scheme = hybrid_scheme(pub_pem)
+            output_path.write_bytes(hybrid_encrypt(input_path.read_bytes(), pub_pem))
+            click.echo(f"Archivo cifrado con {scheme}")
             click.echo(f"   -> Entrada : {input_path}")
             click.echo(f"   -> Salida  : {output_path}")
             click.echo(f"   -> Clave   : {pub_path}")

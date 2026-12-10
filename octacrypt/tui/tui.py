@@ -122,7 +122,7 @@ def menu_file_encrypt():
     alg = questionary.select("Algoritmo:", choices=[
         "AES-256-GCM (recomendado)",
         "ChaCha20-Poly1305 (mas rapido en moviles)",
-        "Hibrido RSA + AES (para un destinatario)",
+        "Hibrido X25519/RSA + AES (para un destinatario)",
         "Post-cuantico ML-KEM + AES (resiste computadoras cuanticas)",
     ], style=STYLE).ask()
     if alg is None:
@@ -143,15 +143,16 @@ def menu_file_encrypt():
         except Exception as e:
             error(f"No se pudo cifrar: {e}")
     elif "Hibrido" in alg:
-        pub_key = ask_file("Clave publica RSA (.pem):")
+        pub_key = ask_file("Clave publica X25519 o RSA (.pem):")
         if not pub_key:
             return
-        from octacrypt.algorithms.hybrid import HybridCipher
+        from octacrypt.algorithms.hybrid_dispatch import hybrid_encrypt, hybrid_scheme
         output_path = input_file.with_suffix(input_file.suffix + ".enc")
         try:
-            cipher = HybridCipher(public_key_pem=pub_key.read_bytes())
-            output_path.write_bytes(cipher.encrypt(input_file.read_bytes()))
-            success("Archivo cifrado con RSA + AES-256-GCM")
+            pub_pem = pub_key.read_bytes()
+            scheme = hybrid_scheme(pub_pem)
+            output_path.write_bytes(hybrid_encrypt(input_file.read_bytes(), pub_pem))
+            success(f"Archivo cifrado con {scheme}")
             info(f"Salida: {output_path}")
             info(f"Tamano: {fmt_bytes(output_path.stat().st_size)}")
         except Exception as e:
@@ -209,7 +210,7 @@ def menu_file_decrypt():
         except Exception as e:
             error(f"No se pudo descifrar: {e}")
     elif "Hibrido" in mode:
-        priv_key = ask_file("Clave privada RSA (.pem):")
+        priv_key = ask_file("Clave privada X25519 o RSA (.pem):")
         if not priv_key:
             return
         pw = ask_password("Contrasena de la clave privada (Enter si no tiene):", required=False)
@@ -217,15 +218,14 @@ def menu_file_decrypt():
             input_file.with_suffix("") if input_file.suffix == ".enc"
             else input_file.with_suffix(".dec")
         )
-        from octacrypt.algorithms.hybrid import HybridCipher
+        from octacrypt.algorithms.hybrid_dispatch import hybrid_decrypt
+        from octacrypt.algorithms.hybrid_x25519 import is_x25519_blob
         try:
             pw_bytes = pw.encode() if pw else None
-            cipher = HybridCipher(
-                private_key_pem=priv_key.read_bytes(),
-                private_key_password=pw_bytes,
-            )
-            output_path.write_bytes(cipher.decrypt(input_file.read_bytes()))
-            success("Archivo descifrado correctamente")
+            raw = input_file.read_bytes()
+            output_path.write_bytes(hybrid_decrypt(raw, priv_key.read_bytes(), pw_bytes))
+            scheme = "X25519 + AES-256-GCM" if is_x25519_blob(raw) else "RSA-OAEP + AES-256-GCM"
+            success(f"Archivo descifrado correctamente ({scheme})")
             info(f"Salida: {output_path}")
         except Exception as e:
             error(f"No se pudo descifrar: {e}")
@@ -329,7 +329,7 @@ def menu_message():
         mode = questionary.select(
             "Modo:", choices=[
                 "Simetrico (password)",
-                "Hibrido RSA (clave publica)",
+                "Hibrido X25519/RSA (clave publica)",
                 "Post-cuantico ML-KEM (clave publica)",
             ], style=STYLE
         ).ask()
@@ -375,7 +375,7 @@ def menu_message():
         mode = questionary.select(
             "Modo:", choices=[
                 "Simetrico (password)",
-                "Hibrido RSA (clave privada)",
+                "Hibrido X25519/RSA (clave privada)",
                 "Post-cuantico ML-KEM (clave privada)",
             ], style=STYLE
         ).ask()
@@ -491,7 +491,8 @@ def menu_sign():
 def menu_keygen():
     console.print(Panel("[bold green]Generar Claves[/bold green]", box=box.ROUNDED))
     key_type = questionary.select("Tipo de clave:", choices=[
-        "RSA-4096 (para cifrado hibrido)",
+        "RSA-4096 (para cifrado hibrido clasico)",
+        "X25519 (cifrado hibrido moderno)",
         "Ed25519 (para firmas digitales)",
         "ML-KEM-768 (post-cuantico, para cifrado)",
         "ML-KEM-1024 (post-cuantico, maximo nivel)",
@@ -529,12 +530,16 @@ def menu_keygen():
         generate_mldsa,
         generate_mlkem,
         generate_rsa,
+        generate_x25519,
         save_keys,
     )
     try:
         if "RSA" in key_type:
             info("Generando RSA-4096... (puede tomar unos segundos)")
             private_key = generate_rsa(4096)
+        elif "X25519" in key_type:
+            info("Generando X25519...")
+            private_key = generate_x25519()
         elif "ML-KEM-768" in key_type:
             info("Generando ML-KEM-768... (post-cuantico)")
             private_key = generate_mlkem("mlkem768")
@@ -607,6 +612,7 @@ def show_about():
     table.add_row("AES-256-GCM",           "[green]activo[/green]")
     table.add_row("ChaCha20-Poly1305",     "[green]activo[/green]")
     table.add_row("RSA-OAEP + AES",        "[green]activo[/green]")
+    table.add_row("X25519 + AES",          "[green]activo[/green]")
     table.add_row("Ed25519",               "[green]activo[/green]")
     table.add_row("ML-KEM + AES (cuantico)",   "[green]activo[/green]")
     table.add_row("ML-DSA (cuantico)",         "[green]activo[/green]")

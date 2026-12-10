@@ -18,11 +18,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   exhaustion from malicious files.
 - Best-effort zeroization of password material via `utils/memory.py`
   (mutable `bytearray` buffers).
+- Native Rust core now uses the `zeroize` crate for in-place secret wiping:
+  `secure_zeroize()` overwrites mutable Python buffers and native functions
+  wipe their owned copies (`Zeroizing`) before returning. `utils/memory.py`
+  uses the native path when `octacrypt_native` is importable and falls back to
+  Python otherwise.
+- New classic hybrid mode **X25519 + HKDF-SHA256 + AES-256-GCM**: ephemeral key
+  per payload (forward secrecy), random HKDF salt, authenticated header as AAD,
+  and rejection of invalid/low-order ephemeral public keys.
 - `cryptography>=48` required (first wheels shipping ML-KEM/ML-DSA).
 
 ### Added
 - `core/container.py`: v2 container encoder/decoder with authenticated
   header and versioned KDF parameters.
+- `algorithms/hybrid_x25519.py`: X25519 + HKDF-SHA256 + AES-256-GCM cipher
+  with `OCXH` blob format.
+- `algorithms/hybrid_dispatch.py`: automatic X25519/RSA selection for the
+  `hybrid-*`, `encrypt --alg hybrid` and message flows.
+- `native.py`: optional bridge to the Rust `octacrypt_native` extension.
+- `native/pyproject.toml`: maturin packaging for the Rust crate.
+- `tests/test_hybrid_x25519.py` and `tests/test_native.py`: roundtrip,
+  tampering, forward-secrecy, CLI, native interop and zeroization tests.
 - `tests/test_container_v2.py`: roundtrip, header/ciphertext tampering,
   anti-DoS parameter validation and legacy v1 compatibility.
 - `tests/test_security_audit.py`: nonce/salt uniqueness and PQC provenance
@@ -31,6 +47,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - `encrypt_file`, `MessageCipher.encrypt_symmetric` and directory encryption
   now write the v2 container by default.
+- Classic hybrid encryption now accepts X25519 keys (recommended) and keeps
+  RSA-OAEP support. Existing RSA blobs remain fully readable.
+- `keygen` and the TUI gained `x25519` key generation.
 - Legacy v1 files/messages remain readable (PBKDF2 path preserved).
 - CLI/TUI labels updated from PBKDF2 to Argon2id.
 - Version bumped to 0.5.0.

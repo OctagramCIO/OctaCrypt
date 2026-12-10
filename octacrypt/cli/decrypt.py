@@ -36,8 +36,8 @@ def _read_algo_prefix(input_path: Path) -> str | None:
     type=click.Choice(["aes", "chacha20", "hybrid"]),
     help="Algoritmo usado al cifrar: hybrid requiere --priv; aes/chacha20 se detectan automaticamente",
 )
-@click.option("--priv", "priv_key", default=None, help="Clave privada RSA para modo hybrid")
-@click.option("--password", default=None, help="Contrasena de la clave privada RSA (si esta cifrada)")
+@click.option("--priv", "priv_key", default=None, help="Clave privada X25519 o RSA para modo hybrid")
+@click.option("--password", default=None, help="Contrasena de la clave privada (si esta cifrada)")
 def decrypt(input_file, key, out, alg, priv_key, password):
     """
     Descifra un archivo cifrado con encrypt.
@@ -70,14 +70,19 @@ def decrypt(input_file, key, out, alg, priv_key, password):
         priv_path = Path(priv_key)
         if not priv_path.exists():
             raise click.ClickException(f"Clave privada no encontrada: {priv_path}")
-        from octacrypt.algorithms.hybrid import HybridCipher
+        from octacrypt.algorithms.hybrid_dispatch import hybrid_decrypt
+        from octacrypt.algorithms.hybrid_x25519 import is_x25519_blob
         try:
-            cipher = HybridCipher(
-                private_key_pem=priv_path.read_bytes(),
-                private_key_password=password.encode() if password else None,
+            raw = input_path.read_bytes()
+            output_path.write_bytes(
+                hybrid_decrypt(
+                    raw,
+                    priv_path.read_bytes(),
+                    password.encode() if password else None,
+                )
             )
-            output_path.write_bytes(cipher.decrypt(input_path.read_bytes()))
-            click.echo("Archivo descifrado correctamente")
+            scheme = "X25519 + AES-256-GCM" if is_x25519_blob(raw) else "RSA-OAEP + AES-256-GCM"
+            click.echo(f"Archivo descifrado correctamente ({scheme})")
             click.echo(f"   -> Entrada : {input_path}")
             click.echo(f"   -> Salida  : {output_path}")
             click.echo(f"   -> Clave   : {priv_path}")

@@ -93,6 +93,34 @@ Quick reference for every cryptographic primitive used in OctaCrypt, with parame
 
 ## Asymmetric Encryption
 
+### X25519 (ECDH) + HKDF-SHA256
+
+| Parameter | Value |
+|---|---|
+| Curve | Curve25519 (Montgomery form) |
+| Key size | 32 bytes private, 32 bytes public |
+| Shared secret | 32 bytes |
+| KDF | HKDF-SHA256, random 16-byte salt, domain-separated `info` |
+| AEAD | AES-256-GCM, random 12-byte nonce |
+| Standard | RFC 7748 (X25519), RFC 5869 (HKDF) |
+| Security level | ~128-bit |
+
+**Key properties:**
+- Each message generates a **fresh ephemeral key pair** → forward secrecy for
+  the encrypted data.
+- The raw ECDH output is never used as an AES key; HKDF-SHA256 with a fresh salt
+  and a domain-separation label derives the 32-byte key.
+- The header (`OCXH`, version, ephemeral public key, salt) is authenticated as
+  AES-GCM associated data.
+- Blob layout: `"OCXH" || version || eph_pub(32) || salt(16) || nonce(12) || ciphertext+tag`.
+- Decryption rejects low-order / invalid ephemeral public keys.
+
+**Why X25519 over RSA-OAEP for new deployments?** It is faster, constant-time,
+uses much smaller keys and ciphertexts, and provides forward secrecy. RSA-OAEP
+remains supported for compatibility with existing keys and blobs.
+
+---
+
 ### RSA-OAEP
 
 | Parameter | Value |
@@ -274,6 +302,7 @@ All random values in OctaCrypt (nonces, salts, session keys) are generated using
 |---|---|---|
 | AES-256-GCM | 128-bit | ~128-bit (Grover's algorithm halves it) |
 | ChaCha20-Poly1305 | 128-bit | ~128-bit |
+| X25519 + HKDF-SHA256 | 128-bit | ❌ Broken by Shor's algorithm |
 | RSA-4096 | ~140-bit | ❌ Broken by Shor's algorithm |
 | Ed25519 | 128-bit | ❌ Broken by Shor's algorithm |
 | ML-KEM-768 | 192-bit | ✅ Strong (FFLWE/MLWE, quantum-resistant) |
@@ -284,7 +313,7 @@ All random values in OctaCrypt (nonces, salts, session keys) are generated using
 | Argon2id (64 MiB, t=3) | Password-dependent | ✅ Memory-hard, resistant to GPU/ASIC |
 | PBKDF2-HMAC-SHA256 (legacy read) | Password-dependent | Partially resistant |
 
-**Post-quantum note:** RSA and Ed25519 are vulnerable to quantum computers running Shor's algorithm. OctaCrypt ships ML-KEM (FIPS 203) for encryption and ML-DSA (FIPS 204) for signatures as quantum-resistant alternatives: use `keygen --type mlkem`/`--type mldsa`, `pq-encrypt`/`pq-decrypt`, and `pq-sign`/`pq-verify` for future-proof operations.
+**Post-quantum note:** RSA, X25519 and Ed25519 are vulnerable to quantum computers running Shor's algorithm. OctaCrypt ships ML-KEM (FIPS 203) for encryption and ML-DSA (FIPS 204) for signatures as quantum-resistant alternatives: use `keygen --type mlkem`/`--type mldsa`, `pq-encrypt`/`pq-decrypt`, and `pq-sign`/`pq-verify` for future-proof operations. X25519 is the modern *classical* hybrid option; it does not replace PQC.
 
 ---
 
@@ -294,7 +323,7 @@ Resumen de los puntos auditados y las garantías implementadas, con los tests qu
 
 ### 1. Nonces / IVs (AES-256-GCM y ChaCha20-Poly1305)
 
-- Nonce de **96 bits (12 bytes)** generado con `os.urandom()` en **cada** operación de cifrado (`algorithms/aes.py`, `algorithms/chacha.py`, `algorithms/hybrid.py`, `algorithms/mlkem.py`).
+- Nonce de **96 bits (12 bytes)** generado con `os.urandom()` en **cada** operación de cifrado (`algorithms/aes.py`, `algorithms/chacha.py`, `algorithms/hybrid.py`, `algorithms/hybrid_x25519.py`, `algorithms/mlkem.py`).
 - En el contenedor v2 (`core/container.py`) se genera un salt y un nonce nuevos por operación, y ambos se autentican en la cabecera.
 - En el núcleo nativo Rust se usa `getrandom::fill()` (CSPRNG del sistema).
 - La reutilización de nonce queda descartada en el uso normal porque **cada archivo/mensaje deriva una clave distinta** a partir de un salt aleatorio nuevo: clave única por operación ⇒ nonce único irrelevante para colisiones entre operaciones.
@@ -325,7 +354,6 @@ Resumen de los puntos auditados y las garantías implementadas, con los tests qu
 
 ### Limitaciones conocidas (memoria y asimetría clásica)
 
-- **Memoria en Python:** los secretos (`str`/`bytes`) son inmutables y no pueden borrarse de forma garantizada; el recolector de basura puede dejar copias. OctaCrypt aplica borrado best-effort en búferes mutables, pero la protección real de memoria la aportará el núcleo nativo en Rust (en desarrollo), que usa la crate `zeroize` y evita copias inmutables.
-- **RSA vs X25519:** RSA-OAEP con SHA-256 es seguro y correcto cuando se usa con relleno OAEP (como aquí), pero es más lento y con claves más grandes que X25519/ECDH. El cifrado post-cuántico ya evita RSA usando ML-KEM. Añadir un modo híbrido clásico X25519 (más rápido y de menor superficie de configuración) está previsto como mejora; no cambia la seguridad actual, solo el rendimiento y la ergonomía.
-- **RSA vs X25519:** RSA-OAEP con SHA-256 es seguro y correcto cuando se usa con relleno OAEP (como aquí), pero es más lento y con claves más grandes que X25519/ECDH. El cifrado post-cuántico ya evita RSA usando ML-KEM. Añadir un modo híbrido clásico X25519 (más rápido y de menor superficie de configuración) está previsto como mejora; no cambia la seguridad actual, solo el rendimiento y la ergonomía.
+- **Memoria en Python:** los secretos (`str`/`bytes`) son inmutables y no pueden borrarse de forma garantizada; el recolector de basura puede dejar copias. OctaCrypt aplica borrado best-effort en búferes mutables y, cuando el núcleo nativo en Rust (`octacrypt_native`) está instalado, delega el borrado en la crate `zeroize`, que evita que el compilador optimice la limpieza. Si no está instalado, se mantiene el fallback Python.
+- **RSA vs X25519:** el modo híbrido clásico acepta **X25519 + HKDF-SHA256 + AES-256-GCM** (recomendado: forward secrecy, claves de 32 bytes) y **RSA-OAEP + AES-256-GCM** (compatibilidad). La selección es automática según la clave pública al cifrar y según la cabecera (`OCXH`) al descifrar. Ambos esquemas siguen siendo clásicos: para resistencia cuántica usa ML-KEM.
 

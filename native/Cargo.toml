@@ -12,11 +12,11 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 pyo3 = { version = "0.30", features = ["extension-module", "abi3-py310"] }
-aes-gcm = { version = "0.11", features = ["getrandom"] }
-chacha20poly1305 = { version = "0.11", features = ["getrandom"] }
-ml-kem = { version = "0.3", features = ["getrandom"] }
-ml-dsa = { version = "0.1", features = ["getrandom"] }
-ed25519-dalek = { version = "3.0", features = ["rand_core"] }
+aes-gcm = { version = "0.11", features = ["getrandom", "zeroize"] }
+chacha20poly1305 = { version = "0.11", features = ["getrandom", "zeroize"] }
+ml-kem = { version = "0.3", features = ["getrandom", "zeroize"] }
+ml-dsa = { version = "0.1", features = ["getrandom", "zeroize"] }
+ed25519-dalek = { version = "3.0", features = ["rand_core", "zeroize"] }
 getrandom = "0.4"
 zeroize = "1"
 

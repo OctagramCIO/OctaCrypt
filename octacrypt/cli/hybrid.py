@@ -8,18 +8,24 @@ from pathlib import Path
 
 import click
 
-from octacrypt.algorithms.hybrid import HybridCipher
+from octacrypt.algorithms.hybrid_dispatch import (
+    hybrid_decrypt as _hybrid_decrypt,
+    hybrid_encrypt as _hybrid_encrypt,
+    hybrid_scheme,
+)
+from octacrypt.algorithms.hybrid_x25519 import is_x25519_blob
 
 
 @click.command("hybrid-encrypt")
 @click.argument("input_file")
-@click.option("--pub", "pub_key", required=True, help="Ruta a la clave pública RSA (.pem)")
+@click.option("--pub", "pub_key", required=True, help="Ruta a la clave pública X25519 o RSA (.pem)")
 @click.option("--out", default=None, help="Archivo de salida (default: input.henc)")
 def hybrid_encrypt(input_file, pub_key, out):
     """
-    Cifra un archivo con cifrado híbrido RSA + AES-256-GCM.
+    Cifra un archivo con cifrado híbrido.
 
-    Usa la clave pública RSA para proteger la session key AES.
+    Detecta el esquema desde la clave pública: X25519 (recomendado, más
+    rápido y con forward secrecy) o RSA-OAEP. Ambos usan AES-256-GCM.
     """
     input_path = Path(input_file)
     pub_path = Path(pub_key)
@@ -38,14 +44,14 @@ def hybrid_encrypt(input_file, pub_key, out):
 
     # Cifrar
     try:
-        cipher = HybridCipher(public_key_pem=pub_pem)
-        encrypted = cipher.encrypt(data)
+        scheme = hybrid_scheme(pub_pem)
+        encrypted = _hybrid_encrypt(data, pub_pem)
     except Exception as e:
         raise click.ClickException(f"No se pudo cifrar: {e}")
 
     output_path.write_bytes(encrypted)
 
-    click.echo("✅ Archivo cifrado con RSA + AES-256-GCM")
+    click.echo(f"✅ Archivo cifrado con {scheme}")
     click.echo(f"   → Entrada : {input_path}")
     click.echo(f"   → Salida  : {output_path}")
     click.echo(f"   → Clave   : {pub_path}")
@@ -53,14 +59,15 @@ def hybrid_encrypt(input_file, pub_key, out):
 
 @click.command("hybrid-decrypt")
 @click.argument("input_file")
-@click.option("--priv", "priv_key", required=True, help="Ruta a la clave privada RSA (.pem)")
+@click.option("--priv", "priv_key", required=True, help="Ruta a la clave privada X25519 o RSA (.pem)")
 @click.option("--out", default=None, help="Archivo de salida (default: sin extensión .henc)")
 @click.option("--password", default=None, help="Contraseña de la clave privada (si aplica)")
 def hybrid_decrypt(input_file, priv_key, out, password):
     """
     Descifra un archivo cifrado con hybrid-encrypt.
 
-    Usa la clave privada RSA para recuperar la session key AES.
+    Detecta automáticamente X25519 o RSA según la cabecera del archivo y usa
+    la clave privada correspondiente.
     """
     input_path = Path(input_file)
     priv_path = Path(priv_key)
@@ -86,11 +93,7 @@ def hybrid_decrypt(input_file, priv_key, out, password):
 
     # Descifrar
     try:
-        cipher = HybridCipher(
-            private_key_pem=priv_pem,
-            private_key_password=password_bytes,
-        )
-        decrypted = cipher.decrypt(data)
+        decrypted = _hybrid_decrypt(data, priv_pem, password_bytes)
     except Exception as e:
         raise click.ClickException(
             f"No se pudo descifrar. Verifica la clave y la contrasena. ({type(e).__name__})"
@@ -98,7 +101,8 @@ def hybrid_decrypt(input_file, priv_key, out, password):
 
     output_path.write_bytes(decrypted)
 
-    click.echo("✅ Archivo descifrado correctamente")
+    scheme = "X25519 + AES-256-GCM" if is_x25519_blob(data) else "RSA-OAEP + AES-256-GCM"
+    click.echo(f"✅ Archivo descifrado correctamente ({scheme})")
     click.echo(f"   → Entrada : {input_path}")
     click.echo(f"   → Salida  : {output_path}")
     click.echo(f"   → Clave   : {priv_path}")

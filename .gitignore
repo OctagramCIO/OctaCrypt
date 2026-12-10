@@ -146,3 +146,4 @@ test_*_public.pem
 # ================================
 native/target/
 **/*.rs.bk
+dist-native/

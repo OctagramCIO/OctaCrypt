@@ -54,7 +54,8 @@ OctaCrypt is built on one belief: **your data belongs to you**.
 | Symmetric encryption | AES-256-GCM | NIST FIPS 197 |
 | Symmetric encryption | ChaCha20-Poly1305 | RFC 8439 |
 | Asymmetric encryption | RSA-OAEP (SHA-256) | PKCS#1 v2.2 |
-| Hybrid encryption | RSA-OAEP + AES-256-GCM | — |
+| **Hybrid encryption (modern)** | **X25519 + HKDF-SHA256 + AES-256-GCM** | **RFC 7748 · RFC 5869** |
+| Hybrid encryption (legacy) | RSA-OAEP + AES-256-GCM | PKCS#1 v2.2 |
 | **Post-quantum encryption** | **ML-KEM-768 / ML-KEM-1024 + AES-256-GCM** | **NIST FIPS 203** |
 | Digital signatures | Ed25519 | RFC 8032 |
 | **Post-quantum signatures** | **ML-DSA-44 / ML-DSA-65 / ML-DSA-87** | **NIST FIPS 204** |
@@ -74,6 +75,8 @@ OctaCrypt/
 │   │   ├── aes.py            # AES-256-GCM
 │   │   ├── chacha.py         # ChaCha20-Poly1305
 │   │   ├── hybrid.py         # RSA-OAEP + AES-256-GCM
+│   │   ├── hybrid_x25519.py  # X25519 + HKDF-SHA256 + AES-256-GCM
+│   │   ├── hybrid_dispatch.py # Selección automática X25519 / RSA
 │   │   ├── mlkem.py          # ML-KEM (FIPS 203) + AES-256-GCM (post-cuántico)
 │   │   ├── mldsa.py          # ML-DSA (FIPS 204) signatures (post-cuántico)
 │   │   └── signer.py         # Ed25519 signatures
@@ -97,6 +100,7 @@ OctaCrypt/
 │   ├── tui/
 │   │   ├── tui.py            # Interactive terminal UI
 │   │   └── tui_entry.py      # Entry point for portable executable
+│   ├── native.py             # Puente opcional al núcleo Rust (zeroize)
 │   └── utils/
 │       ├── kdf.py            # Argon2id / PBKDF2 key derivation
 │       ├── hash.py           # Hashing functions
@@ -174,6 +178,9 @@ Features available in the TUI:
 # RSA-4096 keypair — with password protection
 octacrypt keygen --type rsa --bits 4096 --out mykey --prompt-password
 
+# X25519 keypair (recommended classic hybrid: faster, forward secrecy)
+octacrypt keygen --type x25519 --out mykey --prompt-password
+
 # Ed25519 keypair
 octacrypt keygen --type ed25519 --out signkey --prompt-password
 
@@ -202,7 +209,7 @@ octacrypt encrypt document.pdf --key mypassword
 # ChaCha20-Poly1305
 octacrypt encrypt document.pdf --alg chacha20 --key mypassword
 
-# Hybrid RSA + AES
+# Hybrid X25519 or RSA + AES (auto-detected from the public key)
 octacrypt encrypt document.pdf --alg hybrid --pub recipient_public.pem
 
 # Decrypt
@@ -253,7 +260,7 @@ octacrypt dir-info documents.enc/
 # Symmetric
 octacrypt msg-encrypt "top secret message" --password mypassword
 
-# Hybrid RSA
+# Hybrid X25519 or RSA (auto-detected)
 octacrypt msg-encrypt "top secret" --pub recipient_public.pem
 
 # Post-quantum (ML-KEM)

@@ -81,6 +81,44 @@ Identical structure to AES-GCM — this was intentional to simplify the `CryptoE
 
 ---
 
+### X25519 + HKDF-SHA256 + AES-256-GCM Hybrid (`algorithms/hybrid_x25519.py`)
+
+**Why add X25519 if RSA-OAEP is already available?**
+
+RSA-OAEP is sound, but X25519 is faster, uses 32-byte keys instead of 512-byte
+ones, and has a much smaller configuration surface. Because each message uses a
+fresh ephemeral key pair, the classic hybrid mode also gains **forward secrecy**
+for the encrypted data: compromising the recipient's long-term private key later
+does not reveal past ciphertexts.
+
+**Flow:**
+```
+Encrypt:
+  1. Generate an ephemeral X25519 key pair for this message
+  2. ECDH: ephemeral_private × recipient_public -> shared secret
+  3. Derive a 32-byte AES key with HKDF-SHA256(salt = random 16B, info = domain)
+  4. Encrypt with AES-256-GCM (random 12B nonce)
+  5. Output: "OCXH" || version || eph_public(32B) || salt(16B) || nonce(12B) || ciphertext+tag
+
+Decrypt:
+  1. Read the ephemeral public key, salt and nonce from the header
+  2. ECDH: recipient_private × ephemeral_public -> shared secret
+  3. Re-derive the AES key with the same HKDF parameters
+  4. Decrypt and authenticate with AES-256-GCM
+```
+
+**Security properties:**
+- The raw ECDH output is never used directly as a key; HKDF-SHA256 provides
+  domain separation and uniformly random key material.
+- The full header (`OCXH` magic, version, ephemeral key, salt) is authenticated
+  as AES-GCM associated data, so any modification fails tag verification.
+- Low-order / all-zero ephemeral public keys are rejected by the underlying
+  `cryptography` X25519 implementation.
+- Scheme selection is automatic: encrypt inspects the public key type, decrypt
+  inspects the blob magic (`OCXH`). Existing RSA blobs remain readable.
+
+---
+
 ### RSA-OAEP + AES-256-GCM Hybrid (`algorithms/hybrid.py`)
 
 **Why hybrid encryption?**
@@ -294,6 +332,28 @@ The `||SIG||` separator is used when a message is signed. The signature covers t
 
 **Note:** if a signed message is decrypted without providing a verifier key,
 OctaCrypt raises an error instead of silently discarding the signature.
+
+---
+
+## Optional Native Core (`native/`, `octacrypt/native.py`)
+
+OctaCrypt ships an **optional** Rust extension (`octacrypt_native`, built with
+PyO3/maturin) that provides native AEAD, ML-KEM, ML-DSA and Ed25519 primitives
+plus a real secure-zeroization helper backed by the `zeroize` crate.
+
+- **Optional by design:** the Python package does not require the extension.
+  When `octacrypt_native` is importable, `octacrypt/native.py` exposes it; when
+  it is not, `utils/memory.py` falls back to a best-effort Python wipe.
+- **Why `zeroize` matters:** a naive `buf[:] = b"\x00" * len(buf)` can be
+  optimized away by the compiler. `zeroize` emits volatile writes and keeps the
+  secret buffer untouched by the optimizer.
+- **Secret handling:** `secure_zeroize(bytearray)` wipes Python mutable buffers
+  in place. Native functions that return key material copy it into an owned
+  `Vec<u8>` wrapped in `Zeroizing`, so the Rust-side copy is wiped when the call
+  returns.
+- **Build:** `maturin build --release --manifest-path native/Cargo.toml` or
+  `pip install .` inside `native/`. The Python wheel does not include the Rust
+  crate, so unsupported platforms keep working without it.
 
 ---
 
