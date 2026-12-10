@@ -112,6 +112,9 @@ The following are known limitations, not bugs:
 - No forward secrecy in file encryption (planned for v1.0)
 - Directory encryption does not support streaming for very large files
 - Post-quantum keys and ciphertexts are larger than their classical counterparts (ML-KEM-768 public keys are 1,184 bytes; ML-DSA-65 signatures ~3.3 KB)
+- Python cannot guarantee secure wiping of secrets held in immutable `str`/`bytes`; OctaCrypt applies best-effort zeroization on mutable buffers and relies on the upcoming native Rust core (`zeroize`) for stronger memory hygiene
+- The classic hybrid mode uses RSA-OAEP (secure, but slower and larger than X25519/ECDH); a faster X25519 classic-hybrid mode is planned. Post-quantum hybrid mode (ML-KEM) is already available
+- Post-quantum support requires `cryptography>=48`, the first release whose wheels ship ML-KEM/ML-DSA
 
 ---
 

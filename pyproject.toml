@@ -14,7 +14,10 @@ authors = [{ name = "Octagram" }]
 requires-python = ">=3.10"
 
 dependencies = [
-    "cryptography>=47",
+    # >=48 es la primera version cuyas *wheels* incluyen ML-KEM (FIPS 203) y
+    # ML-DSA (FIPS 204) con OpenSSL 3.5+. Con 47 los modulos existen pero las
+    # wheels no traen soporte post-cuantico y fallaria en tiempo de ejecucion.
+    "cryptography>=48",
     "click",
     "bcrypt",
     "rich",

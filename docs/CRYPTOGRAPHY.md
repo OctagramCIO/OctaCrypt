@@ -264,3 +264,43 @@ All random values in OctaCrypt (nonces, salts, session keys) are generated using
 
 **Post-quantum note:** RSA and Ed25519 are vulnerable to quantum computers running Shor's algorithm. OctaCrypt ships ML-KEM (FIPS 203) for encryption and ML-DSA (FIPS 204) for signatures as quantum-resistant alternatives: use `keygen --type mlkem`/`--type mldsa`, `pq-encrypt`/`pq-decrypt`, and `pq-sign`/`pq-verify` for future-proof operations.
 
+---
+
+## Auditoría de seguridad (v0.4.x)
+
+Resumen de los puntos auditados y las garantías implementadas, con los tests que las fijan (`tests/test_security_audit.py`).
+
+### 1. Nonces / IVs (AES-256-GCM y ChaCha20-Poly1305)
+
+- Nonce de **96 bits (12 bytes)** generado con `os.urandom()` en **cada** operación de cifrado (`algorithms/aes.py`, `algorithms/chacha.py`, `algorithms/hybrid.py`, `algorithms/mlkem.py`).
+- En el núcleo nativo Rust se usa `getrandom::fill()` (CSPRNG del sistema).
+- La reutilización de nonce queda descartada en el uso normal porque **cada archivo/mensaje deriva una clave distinta** a partir de un salt aleatorio nuevo: clave única por operación ⇒ nonce único irrelevante para colisiones entre operaciones.
+- Salida estándar: `nonce (12B) || ciphertext || tag (16B)`.
+
+### 2. Derivación de claves (PBKDF2)
+
+- Salt de **128 bits (16 bytes)** aleatorio (`os.urandom`) **por cada** archivo/mensaje; se almacena junto al ciphertext.
+- **No existe salt fijo/hardcodeado** en el código.
+- PBKDF2-HMAC-SHA256 con 200 000 iteraciones.
+- El material de contraseña se manipula en un `bytearray` y se sobrescribe best-effort tras derivar (`utils/kdf.py`, `utils/memory.py`).
+
+### 3. Criptografía post-cuántica
+
+- ML-KEM y ML-DSA se delegan **íntegramente a PyCA `cryptography`** (OpenSSL 3.5+, AWS-LC o BoringSSL), nunca a una implementación en Python puro. Las implementaciones son nativas y de tiempo constante.
+- Un test verifica que las clases usadas provienen del paquete `cryptography` (`__module__`), evitando regresiones hacia implementaciones caseras.
+
+### 4. Cifrado de directorios
+
+- Cada archivo se cifra con `encrypt_file`, que genera **su propio salt y nonce**; no se reutilizan parámetros entre archivos.
+- El descifrado sanea todas las rutas del manifiesto con `_safe_join`: rechaza rutas absolutas, segmentos `..` y cualquier resolución que escape del directorio base (`resolve()` + `is_relative_to`), mitigando **Path Traversal**.
+
+### 5. Dependencias
+
+- Toda la matemática criptográfica recae en `cryptography` (PyCA); no se implementan primitivas propias.
+- Requisito: **`cryptography>=48`**. Es la primera versión cuyas *wheels* incluyen ML-KEM (FIPS 203) y ML-DSA (FIPS 204) sobre OpenSSL 3.5+. Con la versión 47 los módulos existen, pero las wheels no traen soporte post-cuántico.
+
+### Limitaciones conocidas (memoria y asimetría clásica)
+
+- **Memoria en Python:** los secretos (`str`/`bytes`) son inmutables y no pueden borrarse de forma garantizada; el recolector de basura puede dejar copias. OctaCrypt aplica borrado best-effort en búferes mutables, pero la protección real de memoria la aportará el núcleo nativo en Rust (v0.5), que usa la crate `zeroize` y evita copias inmutables.
+- **RSA vs X25519:** RSA-OAEP con SHA-256 es seguro y correcto cuando se usa con relleno OAEP (como aquí), pero es más lento y con claves más grandes que X25519/ECDH. El cifrado post-cuántico ya evita RSA usando ML-KEM. Añadir un modo híbrido clásico X25519 (más rápido y de menor superficie de configuración) está previsto como mejora; no cambia la seguridad actual, solo el rendimiento y la ergonomía.
+
