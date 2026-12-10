@@ -19,7 +19,8 @@ def encrypt_file(input_path, output_path, key: str, algorithm: str = "aes", kdf:
         else input_path.with_suffix(input_path.suffix + ".enc")
     )
     blob = container.encrypt(input_path.read_bytes(), key, algorithm=algorithm, kdf=kdf)
-    output_path.write_bytes(blob)
+    with output_path.open("xb") as destination:
+        destination.write(blob)
     return output_path
 
 
@@ -37,7 +38,9 @@ def decrypt_file(input_path, output_path, key: str, algorithm: str = "aes"):
 
     # ── Formato v2 (contenedor autenticado) ──────────────────────────────
     if container.is_container(raw):
-        output_path.write_bytes(container.decrypt(raw, key))
+        plaintext = container.decrypt(raw, key)
+        with output_path.open("xb") as destination:
+            destination.write(plaintext)
         return output_path
 
     # ── Formato antiguo v1 (solo lectura, compatibilidad) ────────────────
@@ -57,5 +60,7 @@ def decrypt_file(input_path, output_path, key: str, algorithm: str = "aes"):
         raise ValueError("Archivo cifrado no válido: no hay datos cifrados.")
     derived_key = derive_key(key, salt)
     engine = CryptoEngine(algo_prefix, derived_key)
-    output_path.write_bytes(engine.decrypt(encrypted))
+    plaintext = engine.decrypt(encrypted)
+    with output_path.open("xb") as destination:
+        destination.write(plaintext)
     return output_path
