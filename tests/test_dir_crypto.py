@@ -106,7 +106,7 @@ def test_manifest_contains_correct_info(sample_dir, output_dirs):
     enc_dir = output_dirs / "docs.enc"
     encrypt_directory(sample_dir, enc_dir, key="testpass", algorithm="chacha20")
 
-    info = get_directory_info(enc_dir)
+    info = get_directory_info(enc_dir, key="testpass")
     assert info["algorithm"] == "chacha20"
     assert info["total_files"] == 4
     assert info["original_dir"] == "docs"
@@ -116,7 +116,7 @@ def test_missing_manifest_raises(output_dirs):
     fake_dir = output_dirs / "fake.enc"
     fake_dir.mkdir()
     with pytest.raises(FileNotFoundError):
-        get_directory_info(fake_dir)
+        get_directory_info(fake_dir, key="testpass")
 
 
 def test_non_directory_raises(output_dirs):

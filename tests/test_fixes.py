@@ -4,6 +4,8 @@
 
 import json
 
+from octacrypt.core import container
+from octacrypt.core.dir_crypto import get_directory_info
 import pytest
 from click.testing import CliRunner
 from cryptography.hazmat.primitives import serialization
@@ -83,9 +85,14 @@ def test_directory_manifest_path_traversal_raises(tmp_path):
     encrypt_directory(src, enc, key="pw")
 
     manifest_path = enc / MANIFEST_NAME
-    manifest = json.loads(manifest_path.read_text())
+    manifest = get_directory_info(enc, key="pw")
     manifest["files"][0]["original"] = "../../evil.txt"
-    manifest_path.write_text(json.dumps(manifest))
+    manifest_path.write_bytes(
+        container.encrypt(
+            json.dumps(manifest).encode("utf-8"),
+            "pw",
+        )
+    )
 
     with pytest.raises(ValueError):
         decrypt_directory(enc, tmp_path / "out", key="pw")
