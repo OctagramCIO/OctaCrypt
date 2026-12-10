@@ -8,7 +8,7 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-blue.svg)](https://python.org)
-[![Version](https://img.shields.io/badge/Version-0.4.0-brightgreen.svg)]()
+[![Version](https://img.shields.io/badge/Version-0.5.0-brightgreen.svg)]()
 [![CI](https://github.com/OctagramCIO/OctaCrypt/actions/workflows/ci.yml/badge.svg)](https://github.com/OctagramCIO/OctaCrypt/actions)
 [![Status](https://img.shields.io/badge/Status-Active%20Development-orange.svg)]()
 
@@ -36,14 +36,14 @@ OctaCrypt is built on one belief: **your data belongs to you**.
 
 ---
 
-## ✨ What's New in v0.4.0
+## ✨ What's New in v0.5.0
 
-- 🔐 **Post-quantum cryptography** — ML-KEM (FIPS 203) + AES-256-GCM hybrid encryption
-- 🔏 **Post-quantum signatures** — ML-DSA (FIPS 204)
-- 🗝️ **Keygen** — new key types `mlkem` and `mldsa` (with `--variant`)
-- 🖥️ **CLI** — new commands `pq-encrypt`, `pq-decrypt`, `pq-sign`, `pq-verify`
-- ✉️ **Messages** — post-quantum modes in `msg-encrypt` / `msg-decrypt` (`--pub-pq` / `--priv-pq`)
-- 🖥️ **TUI** — post-quantum options across file, message, sign and keygen menus
+- 🧂 **Argon2id by default** — memory-hard key derivation (64 MiB, 3 passes) replaces PBKDF2 for all new files and messages
+- 🛡️ **Authenticated container format (v2)** — the full header (algorithm, KDF, params, salt, nonce) is authenticated as AEAD associated data, so any tampering fails the tag
+- 🧾 **Versioned KDF parameters** — parameters travel with each file, allowing future hardening without breaking existing data
+- 🚫 **Anti-DoS validation** — absurd Argon2id/PBKDF2 parameters stored in a malicious file are rejected before consuming resources
+- 🔁 **Backward compatible** — files and messages in the legacy v1 format remain decryptable
+- 🔐 **Post-quantum cryptography** — ML-KEM (FIPS 203) + AES-256-GCM; ML-DSA (FIPS 204) signatures
 
 ---
 
@@ -58,7 +58,7 @@ OctaCrypt is built on one belief: **your data belongs to you**.
 | **Post-quantum encryption** | **ML-KEM-768 / ML-KEM-1024 + AES-256-GCM** | **NIST FIPS 203** |
 | Digital signatures | Ed25519 | RFC 8032 |
 | **Post-quantum signatures** | **ML-DSA-44 / ML-DSA-65 / ML-DSA-87** | **NIST FIPS 204** |
-| Key derivation | PBKDF2-HMAC-SHA256 (200k iter.) | NIST SP 800-132 |
+| Key derivation | **Argon2id** (64 MiB, t=3) · PBKDF2-HMAC-SHA256 (legacy read) | RFC 9106 · NIST SP 800-132 |
 | Password hashing | bcrypt / scrypt | — |
 | File integrity | SHA-256 / SHA-512 | NIST FIPS 180-4 |
 | Private key storage | AES-256-CBC (BestAvailableEncryption) | PKCS#8 |
@@ -98,7 +98,7 @@ OctaCrypt/
 │   │   ├── tui.py            # Interactive terminal UI
 │   │   └── tui_entry.py      # Entry point for portable executable
 │   └── utils/
-│       ├── kdf.py            # PBKDF2 key derivation
+│       ├── kdf.py            # Argon2id / PBKDF2 key derivation
 │       ├── hash.py           # Hashing functions
 │       ├── keygen.py         # Key generation + protected storage
 │       └── logger.py         # Internal logger
@@ -333,7 +333,14 @@ Tests run automatically on every push via GitHub Actions across:
 - Internal code audit
 - CHANGELOG.md
 
-### v0.4.0 ✅ Current
+### v0.5.0 ✅ Current
+- Argon2id key derivation (memory-hard) for new files and messages
+- Authenticated v2 container format with versioned KDF parameters
+- Anti-DoS validation of stored KDF parameters
+- Backward-compatible read of legacy v1 files
+- Best-effort secret zeroization on mutable buffers
+
+### v0.4.0
 - Post-quantum cryptography: ML-KEM (FIPS 203) encryption
 - Post-quantum signatures: ML-DSA (FIPS 204)
 - Keygen for ML-KEM / ML-DSA keys

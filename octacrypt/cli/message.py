@@ -64,7 +64,7 @@ def msg_encrypt(message, password, alg, pub_key, pub_pq_key, sign_priv, sign_pas
                 message, password, signer=signer, algorithm=alg
             )
             mode = "ChaCha20-Poly1305" if alg == "chacha20" else "AES-256-GCM"
-            mode += " + PBKDF2"
+            mode += " + Argon2id"
         elif pub_pq_key:
             from pathlib import Path
             pub_path = Path(pub_pq_key)

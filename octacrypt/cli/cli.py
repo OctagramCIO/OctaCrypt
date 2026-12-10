@@ -14,7 +14,7 @@ from .sign import sign, verify
 
 
 @click.group()
-@click.version_option("0.4.0", prog_name="OctaCrypt")
+@click.version_option("0.5.0", prog_name="OctaCrypt")
 def cli():
     """
     \b

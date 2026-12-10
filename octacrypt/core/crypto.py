@@ -1,37 +1,58 @@
 from pathlib import Path
 
+from octacrypt.core import container
 from octacrypt.core.crypto_engine import CryptoEngine
-from octacrypt.utils.kdf import derive_key, generate_salt
+from octacrypt.utils.kdf import SALT_SIZE, derive_key
 
-SALT_SIZE = 16
+# Tamaño del prefijo de algoritmo del formato antiguo (v1).
+_LEGACY_ALGO_PREFIX = 10
 
-def encrypt_file(input_path, output_path, key: str, algorithm: str = "aes"):
+
+def encrypt_file(input_path, output_path, key: str, algorithm: str = "aes", kdf: str = "argon2id"):
+    """
+    Cifra un archivo en el contenedor v2 (Argon2id por defecto, cabecera
+    autenticada). Devuelve la ruta de salida.
+    """
     input_path = Path(input_path)
-    output_path = Path(output_path) if output_path else input_path.with_suffix(input_path.suffix + ".enc")
-    salt = generate_salt()
-    derived_key = derive_key(key, salt)
-    engine = CryptoEngine(algorithm, derived_key)
-    encrypted = engine.encrypt(input_path.read_bytes())
-    algo_prefix = algorithm.encode().ljust(10, b"\x00")
-    output_path.write_bytes(algo_prefix + salt + encrypted)
+    output_path = (
+        Path(output_path) if output_path
+        else input_path.with_suffix(input_path.suffix + ".enc")
+    )
+    blob = container.encrypt(input_path.read_bytes(), key, algorithm=algorithm, kdf=kdf)
+    output_path.write_bytes(blob)
     return output_path
 
+
 def decrypt_file(input_path, output_path, key: str, algorithm: str = "aes"):
+    """
+    Descifra un archivo.
+
+    Detecta automáticamente el contenedor v2 (autenticado, Argon2id/PBKDF2
+    con parámetros propios) o el formato antiguo v1 (prefijo de 10 bytes +
+    salt de 16 bytes + PBKDF2 de 200k iteraciones).
+    """
     input_path = Path(input_path)
     output_path = Path(output_path) if output_path else input_path.with_suffix("")
     raw = input_path.read_bytes()
-    algo_prefix = raw[:10].rstrip(b"\x00").decode(errors="replace")
+
+    # ── Formato v2 (contenedor autenticado) ──────────────────────────────
+    if container.is_container(raw):
+        output_path.write_bytes(container.decrypt(raw, key))
+        return output_path
+
+    # ── Formato antiguo v1 (solo lectura, compatibilidad) ────────────────
+    algo_prefix = raw[:_LEGACY_ALGO_PREFIX].rstrip(b"\x00").decode(errors="replace")
     if algo_prefix not in CryptoEngine._SYMMETRIC:
         raise ValueError(
             f"Archivo cifrado no válido: algoritmo desconocido '{algo_prefix}'. "
             "El archivo puede haber sido manipulado o no fue creado por OctaCrypt."
         )
-    salt = raw[10:10 + SALT_SIZE]
+    salt = raw[_LEGACY_ALGO_PREFIX:_LEGACY_ALGO_PREFIX + SALT_SIZE]
     if len(salt) != SALT_SIZE:
         raise ValueError(
             "Archivo cifrado no válido: salt incompleto (archivo truncado o corrupto)."
         )
-    encrypted = raw[10 + SALT_SIZE:]
+    encrypted = raw[_LEGACY_ALGO_PREFIX + SALT_SIZE:]
     if not encrypted:
         raise ValueError("Archivo cifrado no válido: no hay datos cifrados.")
     derived_key = derive_key(key, salt)

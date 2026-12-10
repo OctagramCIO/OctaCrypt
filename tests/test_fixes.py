@@ -3,8 +3,6 @@
 # Cobertura de las correcciones de integridad (v0.4.x post-auditoria).
 
 import json
-import tempfile
-from pathlib import Path
 
 import pytest
 from click.testing import CliRunner
@@ -30,7 +28,9 @@ from octacrypt.utils.hash import scrypt_hash, scrypt_verify
 def test_symmetric_algorithm_roundtrip(algorithm):
     msg = b"mensaje para " + algorithm.encode()
     enc = MessageCipher.encrypt_symmetric(msg, "pw", algorithm=algorithm)
-    assert enc[:10].rstrip(b"\x00").decode() == algorithm
+    from octacrypt.core.container import parse_header
+
+    assert parse_header(enc).algo == algorithm
     assert MessageCipher.decrypt_symmetric(enc, "pw") == msg
 
 

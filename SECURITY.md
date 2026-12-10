@@ -28,7 +28,7 @@ OctaCrypt is currently in **active development** and has **not been independentl
 The following are considered **in scope** for security reports:
 
 - Cryptographic implementation flaws (AES-GCM, ChaCha20-Poly1305, RSA-OAEP, Ed25519, ML-KEM, ML-DSA)
-- Key derivation weaknesses (PBKDF2 configuration)
+- Key derivation weaknesses (Argon2id configuration)
 - Private key exposure or mishandling
 - Authentication bypass in any module
 - Data integrity failures (tampered ciphertext not detected)
@@ -94,7 +94,7 @@ OctaCrypt uses the following algorithms and configurations:
 | **Post-quantum encryption** | **ML-KEM-768 / ML-KEM-1024** | FIPS 203 — hybrid with AES-256-GCM |
 | Digital signatures | Ed25519 | 256-bit security level |
 | **Post-quantum signatures** | **ML-DSA-44 / ML-DSA-65 / ML-DSA-87** | FIPS 204 |
-| Key derivation | PBKDF2-HMAC-SHA256 | 200,000 iterations, 128-bit salt |
+| Key derivation | **Argon2id** (64 MiB, t=3, p=1) | RFC 9106; PBKDF2-HMAC-SHA256 200k accepted for legacy v1 read |
 | Password hashing | bcrypt / scrypt | Adaptive cost factors |
 | Private key storage | AES-256-CBC | PKCS#8 with BestAvailableEncryption |
 

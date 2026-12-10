@@ -4,16 +4,26 @@ from pathlib import Path
 
 import click
 
+from octacrypt.core.container import ALGO_NAMES, MAGIC
 from octacrypt.core.crypto import decrypt_file
 
 
 def _read_algo_prefix(input_path: Path) -> str | None:
-    """Lee el prefijo de algoritmo embebido en un archivo cifrado (10 bytes)."""
+    """
+    Detecta el algoritmo de un archivo cifrado.
+
+    Soporta el contenedor v2 (magic "OCF2", algo_id en el byte 5) y el
+    formato antiguo v1 (prefijo ASCII de 10 bytes con el nombre del algoritmo).
+    """
     with open(input_path, "rb") as f:
-        prefix = f.read(10)
-    if len(prefix) < 10:
+        head = f.read(16)
+    if head[:len(MAGIC)] == MAGIC:
+        if len(head) < 6:
+            return None
+        return ALGO_NAMES.get(head[5])
+    if len(head) < 10:
         return None
-    return prefix.rstrip(b"\x00").decode(errors="replace") or None
+    return head[:10].rstrip(b"\x00").decode(errors="replace") or None
 
 
 @click.command("decrypt")

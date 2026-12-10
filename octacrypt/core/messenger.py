@@ -16,7 +16,8 @@ from octacrypt.algorithms.chacha import ChaChaAlgorithm
 from octacrypt.algorithms.hybrid import HybridCipher
 from octacrypt.algorithms.mlkem import MLKEMCipher
 from octacrypt.algorithms.signer import Ed25519Signer
-from octacrypt.utils.kdf import derive_key, generate_salt
+from octacrypt.core import container
+from octacrypt.utils.kdf import derive_key
 
 # Separador interno para mensajes firmados
 _SIG_SEPARATOR = b"||SIG||"
@@ -85,25 +86,20 @@ class MessageCipher:
         """
         Cifra un mensaje derivando la key desde un password.
 
-        Formato: [10B prefijo algoritmo][16B salt][12B nonce][ciphertext+tag]
-        Si signer: [datos_cifrados][_SIG_SEPARATOR][64B firma]
+        Usa el contenedor v2 (Argon2id + cabecera autenticada).
+        Formato v2: ver octacrypt/core/container.py.
+        Si signer: [contenedor_v2][_SIG_SEPARATOR][64B firma]
 
         Args:
             message:   Texto o bytes a cifrar.
-            password:  Contraseña (se deriva con PBKDF2).
+            password:  Contraseña (se deriva con Argon2id).
             signer:    Ed25519Signer opcional para firmar el ciphertext.
             algorithm: "aes" (AES-256-GCM) o "chacha20" (ChaCha20-Poly1305).
         """
         if isinstance(message, str):
             message = message.encode()
 
-        salt = generate_salt()
-        key = derive_key(password, salt)
-        cipher = _make_cipher(algorithm, key)
-        encrypted = cipher.encrypt(message)
-
-        algo_prefix = algorithm.encode().ljust(ALGO_PREFIX_SIZE, b"\x00")
-        payload = algo_prefix + salt + encrypted
+        payload = container.encrypt(message, password, algorithm=algorithm)
 
         if signer:
             signature = signer.sign(payload)
@@ -134,6 +130,11 @@ class MessageCipher:
         """
         payload = _split_signed_payload(data, verifier)
 
+        # ── Formato v2 (contenedor autenticado, Argon2id) ────────────────
+        if container.is_container(payload):
+            return container.decrypt(payload, password)
+
+        # ── Formato antiguo v1 (solo lectura, compatibilidad) ────────────
         prefix = payload[:ALGO_PREFIX_SIZE].rstrip(b"\x00").decode(errors="replace")
         if prefix in _SYMMETRIC_ALGORITHMS:
             algorithm = prefix

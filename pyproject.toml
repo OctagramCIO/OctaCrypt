@@ -8,7 +8,7 @@ exclude = ["native*", "tests*"]
 
 [project]
 name = "octacrypt"
-version = "0.4.0"
+version = "0.5.0"
 description = "Maximum-grade cryptographic CLI toolkit by Octagram"
 authors = [{ name = "Octagram" }]
 requires-python = ">=3.10"

@@ -24,8 +24,8 @@ def encrypt(input_file, key, out, alg, pub_key):
 
     \b
     Modos:
-      aes      -> AES-256-GCM + PBKDF2       (--key)
-      chacha20 -> ChaCha20-Poly1305 + PBKDF2 (--key)
+      aes      -> AES-256-GCM + Argon2id       (--key)
+      chacha20 -> ChaCha20-Poly1305 + Argon2id (--key)
       hybrid   -> RSA-OAEP + AES-256-GCM     (--pub)
 
     \b
@@ -66,7 +66,7 @@ def encrypt(input_file, key, out, alg, pub_key):
                 algorithm=alg,
             )
             algo_label = "AES-256-GCM" if alg == "aes" else "ChaCha20-Poly1305"
-            click.echo(f"Archivo cifrado con {algo_label} + PBKDF2")
+            click.echo(f"Archivo cifrado con {algo_label} + Argon2id")
             click.echo(f"   -> Entrada : {input_path}")
             click.echo(f"   -> Salida  : {result}")
         except Exception as e:

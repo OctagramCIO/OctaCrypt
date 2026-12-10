@@ -173,3 +173,7 @@ class MLDSASigner:
             return True
         except InvalidSignature:
             return False
+        except (ValueError, TypeError):
+            # Firma con longitud/estructura inválida: tratarla como no válida
+            # en lugar de propagar una excepción (consistente con Ed25519).
+            return False

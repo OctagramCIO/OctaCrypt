@@ -8,8 +8,8 @@
 # manipular los secretos en búferes mutables (`bytearray`) durante el menor
 # tiempo posible y sobrescribirlos de forma best-effort al terminar.
 #
-# El núcleo nativo en Rust (v0.5) usa la crate `zeroize` para un borrado
-# efectivo de los materiales de clave.
+# El núcleo nativo en Rust (en desarrollo) usa la crate `zeroize` para un
+# borrado efectivo de los materiales de clave.
 
 from __future__ import annotations
 

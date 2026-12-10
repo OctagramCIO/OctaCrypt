@@ -192,26 +192,48 @@ _SYMMETRIC = {
 
 ### Key Derivation (`utils/kdf.py`)
 
-**Why PBKDF2?**
+**Why Argon2id?**
 
-User passwords are weak. PBKDF2-HMAC-SHA256 stretches a password into a cryptographically strong key by applying SHA-256 200,000 times with a random salt.
+User passwords are weak. OctaCrypt derives file and message keys with **Argon2id**, the memory-hard function recommended by OWASP and RFC 9106. Unlike PBKDF2, Argon2id forces attackers to spend both CPU time *and* large amounts of RAM per guess, which drastically reduces the advantage of GPUs and ASICs.
 
-- Iterations: 200,000 (NIST recommends ≥ 10,000; 200k provides strong resistance against GPU attacks)
-- Salt: 16 bytes (128 bits), randomly generated per file
+- Memory cost: 65,536 KiB (64 MiB)
+- Time cost: 3 passes
+- Parallelism: 1 lane
+- Salt: 16 bytes (128 bits), randomly generated per file/message
 - Output key: 32 bytes (256 bits)
-- Standard: NIST SP 800-132
+- Standard: RFC 9106
 
-**Why not bcrypt or scrypt for file encryption?**
+Parameters are **stored in the v2 container header**, so defaults can be raised in future releases without breaking existing files. On decryption, stored parameters are range-checked (`validate_argon2_params`) before use to prevent a malicious file from triggering a memory/CPU denial of service.
 
-bcrypt has a 72-byte password limit and is designed for passwords, not key derivation. scrypt is memory-hard (better against ASICs) but more complex to configure correctly. PBKDF2 is simpler, well-standardized, and sufficient for OctaCrypt's threat model.
+**Legacy PBKDF2**
+
+Files and messages created before v0.5 use PBKDF2-HMAC-SHA256 with 200,000 iterations and remain readable. OctaCrypt never writes PBKDF2 unless explicitly requested with `kdf="pbkdf2"` (used mainly by tests).
 
 **The salt is always stored with the ciphertext** — without the salt, key derivation cannot be reproduced and the file cannot be decrypted.
 
 ---
 
-### File Format (`core/crypto.py`)
+### File Format (`core/container.py`)
 
-Every file encrypted by OctaCrypt has this format:
+New files use the authenticated **v2 container**:
+
+```
+[4 bytes: magic "OCF2"]
+[1 byte : version = 2]
+[1 byte : algorithm id (1=AES-256-GCM, 2=ChaCha20-Poly1305)]
+[1 byte : KDF id (1=PBKDF2, 2=Argon2id)]
+[1 byte : flags (reserved, must be 0)]
+[KDF params: 4 bytes (PBKDF2 iterations) or 12 bytes (Argon2id memory/time/parallelism)]
+[1 byte : salt length]
+[1 byte : nonce length]
+[N bytes: salt]
+[12 bytes: nonce]
+[M bytes: ciphertext || 16-byte tag]
+```
+
+The **entire header is authenticated as AEAD associated data (AAD)**. Any modification to the algorithm, KDF, parameters, salt or nonce makes the tag verification fail instead of producing an ambiguous error.
+
+The legacy v1 format is still readable and keeps its original layout:
 
 ```
 [10 bytes: algorithm name, null-padded]
@@ -220,8 +242,6 @@ Every file encrypted by OctaCrypt has this format:
 [N bytes: ciphertext]
 [16 bytes: authentication tag]
 ```
-
-The algorithm prefix makes encrypted files self-describing — OctaCrypt reads the algorithm from the file itself rather than requiring the user to specify it on decryption.
 
 ---
 
@@ -291,7 +311,7 @@ OctaCrypt is designed to protect against:
 
 - **Passive adversaries** reading encrypted files or messages
 - **Active adversaries** tampering with ciphertext (detected via authentication tags)
-- **Weak passwords** (mitigated by PBKDF2 with 200k iterations)
+- **Weak passwords** (mitigated by Argon2id, memory-hard)
 - **Key compromise** (mitigated by password-protected private keys)
 
 OctaCrypt does NOT currently protect against:

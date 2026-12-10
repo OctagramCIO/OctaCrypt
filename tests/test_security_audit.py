@@ -15,6 +15,7 @@ import pytest
 
 from octacrypt.algorithms.aes import AESAlgorithm
 from octacrypt.algorithms.chacha import ChaChaAlgorithm
+from octacrypt.core.container import parse_header
 from octacrypt.core.crypto import encrypt_file
 from octacrypt.core.dir_crypto import encrypt_directory
 from octacrypt.core.messenger import MessageCipher
@@ -22,7 +23,7 @@ from octacrypt.utils.memory import zeroize
 
 SALT_SIZE = 16
 NONCE_SIZE = 12
-ALGO_PREFIX = 10
+ALGO_PREFIX = 10  # formato antiguo v1 (solo lectura)
 
 
 # ─── 1. Nonces / IVs ─────────────────────────────────────
@@ -51,10 +52,9 @@ def test_encrypt_file_salt_unique_per_file(tmp_path):
     salts = []
     for i in range(8):
         out = encrypt_file(src, tmp_path / f"dato{i}.enc", key="pw")
-        raw = out.read_bytes()
-        salt = raw[ALGO_PREFIX:ALGO_PREFIX + SALT_SIZE]
-        assert len(salt) == SALT_SIZE
-        salts.append(salt)
+        header = parse_header(out.read_bytes())
+        assert len(header.salt) == SALT_SIZE
+        salts.append(header.salt)
     assert len(set(salts)) == len(salts), "salt de archivo reutilizado"
 
 
@@ -62,9 +62,9 @@ def test_message_salt_unique_per_message():
     salts = []
     for _ in range(8):
         blob = MessageCipher.encrypt_symmetric(b"mismo mensaje", "pw")
-        salt = blob[ALGO_PREFIX:ALGO_PREFIX + SALT_SIZE]
-        assert len(salt) == SALT_SIZE
-        salts.append(salt)
+        header = parse_header(blob)
+        assert len(header.salt) == SALT_SIZE
+        salts.append(header.salt)
     assert len(set(salts)) == len(salts), "salt de mensaje reutilizado"
 
 
@@ -106,6 +106,15 @@ def test_pq_roundtrips_via_cryptography():
     assert verifier.verify(b"otros", sig) is False
 
 
+def test_mldsa_malformed_signature_returns_false():
+    # Una firma truncada no debe lanzar: se trata como no válida.
+    from octacrypt.algorithms.mldsa import MLDSASigner
+
+    _, pub = MLDSASigner.generate_keypair("mldsa65")
+    verifier = MLDSASigner(public_key_pem=pub)
+    assert verifier.verify(b"datos", b"\x00" * 10) is False
+
+
 # ─── 4. Directorios: parámetros independientes por archivo ─
 
 def test_directory_encryption_uses_independent_salts(tmp_path):
@@ -119,10 +128,9 @@ def test_directory_encryption_uses_independent_salts(tmp_path):
 
     salts = []
     for enc in sorted(out_dir.glob("*.enc")):
-        raw = enc.read_bytes()
-        salt = raw[ALGO_PREFIX:ALGO_PREFIX + SALT_SIZE]
-        assert len(salt) == SALT_SIZE
-        salts.append(salt)
+        header = parse_header(enc.read_bytes())
+        assert len(header.salt) == SALT_SIZE
+        salts.append(header.salt)
     assert len(salts) == 2
     assert len(set(salts)) == 2, "archivos del directorio comparten salt"
 

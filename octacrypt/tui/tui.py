@@ -24,7 +24,7 @@ STYLE = Style([
     ("instruction",  "fg:#888888"),
 ])
 
-VERSION = "0.4.0"
+VERSION = "0.5.0"
 
 
 # ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -165,7 +165,7 @@ def menu_file_encrypt():
         try:
             result = encrypt_file(input_file, None, key=password, algorithm=algorithm)
             label = "AES-256-GCM" if algorithm == "aes" else "ChaCha20-Poly1305"
-            success(f"Archivo cifrado con {label} + PBKDF2")
+            success(f"Archivo cifrado con {label} + Argon2id")
             info(f"Salida: {result}")
             info(f"Tamano: {fmt_bytes(result.stat().st_size)}")
         except Exception as e:
@@ -271,7 +271,7 @@ def menu_dir_encrypt():
             algorithm=algorithm,
         )
         label = "AES-256-GCM" if algorithm == "aes" else "ChaCha20-Poly1305"
-        success(f"Directorio cifrado con {label} + PBKDF2")
+        success(f"Directorio cifrado con {label} + Argon2id")
         info(f"Salida   : {result}")
         info(f"Archivos : {files}")
         info(f"Tamano   : {fmt_bytes(total)}")
@@ -610,7 +610,8 @@ def show_about():
     table.add_row("Ed25519",               "[green]activo[/green]")
     table.add_row("ML-KEM + AES (cuantico)",   "[green]activo[/green]")
     table.add_row("ML-DSA (cuantico)",         "[green]activo[/green]")
-    table.add_row("PBKDF2 (200k it.)",     "[green]activo[/green]")
+    table.add_row("Argon2id (64 MiB)",     "[green]activo[/green]")
+    table.add_row("PBKDF2 (legado)",       "[green]lectura[/green]")
     table.add_row("bcrypt / scrypt",       "[green]activo[/green]")
     table.add_row("Cifrado directorios",   "[green]activo[/green]")
     console.print(Panel(table, title="[bold green]Acerca de OctaCrypt[/bold green]", box=box.ROUNDED))

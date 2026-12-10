@@ -5,6 +5,36 @@ All notable changes to OctaCrypt are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.0] - Current
+
+### Security
+- **Argon2id** (64 MiB, t=3, p=1; RFC 9106) is now the default KDF for new
+  files and messages, replacing PBKDF2-HMAC-SHA256 for new data.
+- New authenticated **v2 container format** (`OCF2`): the whole header
+  (algorithm, KDF id, KDF parameters, salt and nonce) is authenticated as
+  AEAD associated data, so any header tampering fails tag verification.
+- Stored KDF parameters are range-validated before use (Argon2id memory
+  8 KiB..256 MiB, t 1..10, p 1..16; PBKDF2 100k..5M), preventing resource
+  exhaustion from malicious files.
+- Best-effort zeroization of password material via `utils/memory.py`
+  (mutable `bytearray` buffers).
+- `cryptography>=48` required (first wheels shipping ML-KEM/ML-DSA).
+
+### Added
+- `core/container.py`: v2 container encoder/decoder with authenticated
+  header and versioned KDF parameters.
+- `tests/test_container_v2.py`: roundtrip, header/ciphertext tampering,
+  anti-DoS parameter validation and legacy v1 compatibility.
+- `tests/test_security_audit.py`: nonce/salt uniqueness and PQC provenance
+  regression tests.
+
+### Changed
+- `encrypt_file`, `MessageCipher.encrypt_symmetric` and directory encryption
+  now write the v2 container by default.
+- Legacy v1 files/messages remain readable (PBKDF2 path preserved).
+- CLI/TUI labels updated from PBKDF2 to Argon2id.
+- Version bumped to 0.5.0.
+
 ## [Unreleased]
 
 ### Fixed
