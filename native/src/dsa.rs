@@ -57,7 +57,11 @@ where
     Ok((sk_bytes.as_slice().to_vec(), vk_bytes.as_slice().to_vec()))
 }
 
-pub fn mldsa_sign(variant: MlDsaVariant, private_key_seed: &[u8], message: &[u8]) -> Result<Vec<u8>, String> {
+pub fn mldsa_sign(
+    variant: MlDsaVariant,
+    private_key_seed: &[u8],
+    message: &[u8],
+) -> Result<Vec<u8>, String> {
     match variant {
         MlDsaVariant::MlDsa44 => dsa_sign::<MlDsa44>(private_key_seed, message),
         MlDsaVariant::MlDsa65 => dsa_sign::<MlDsa65>(private_key_seed, message),

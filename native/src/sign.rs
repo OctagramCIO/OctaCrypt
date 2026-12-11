@@ -29,11 +29,7 @@ pub fn ed25519_sign(private_key_seed: &[u8], message: &[u8]) -> Result<Vec<u8>, 
 }
 
 /// Verifica una firma Ed25519 de 64 bytes.
-pub fn ed25519_verify(
-    public_key: &[u8],
-    message: &[u8],
-    signature: &[u8],
-) -> Result<bool, String> {
+pub fn ed25519_verify(public_key: &[u8], message: &[u8], signature: &[u8]) -> Result<bool, String> {
     if public_key.len() != 32 {
         return Err(format!(
             "La clave pública Ed25519 debe tener 32 bytes, se recibieron {}.",
@@ -48,8 +44,8 @@ pub fn ed25519_verify(
     }
     let mut pk = [0u8; 32];
     pk.copy_from_slice(public_key);
-    let vk = VerifyingKey::from_bytes(&pk)
-        .map_err(|_| "Clave pública Ed25519 inválida.".to_string())?;
+    let vk =
+        VerifyingKey::from_bytes(&pk).map_err(|_| "Clave pública Ed25519 inválida.".to_string())?;
 
     let sig = ed25519_dalek::Signature::from_slice(signature)
         .map_err(|_| "Firma Ed25519 de longitud inválida.".to_string())?;

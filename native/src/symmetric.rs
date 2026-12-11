@@ -59,10 +59,7 @@ pub fn aes_gcm_decrypt(key: &[u8], data: &[u8], aad: &[u8]) -> Result<Vec<u8>, S
     let ct = &data[NONCE_SIZE..];
 
     cipher
-        .decrypt(
-            nonce,
-            aes_gcm::aead::Payload { msg: ct, aad },
-        )
+        .decrypt(nonce, aes_gcm::aead::Payload { msg: ct, aad })
         .map_err(|_| "Tag de autenticación inválido (AES-256-GCM).".to_string())
 }
 
@@ -113,9 +110,6 @@ pub fn chacha_decrypt(key: &[u8], data: &[u8], aad: &[u8]) -> Result<Vec<u8>, St
     let ct = &data[NONCE_SIZE..];
 
     cipher
-        .decrypt(
-            nonce,
-            chacha20poly1305::aead::Payload { msg: ct, aad },
-        )
+        .decrypt(nonce, chacha20poly1305::aead::Payload { msg: ct, aad })
         .map_err(|_| "Tag de autenticación inválido (ChaCha20-Poly1305).".to_string())
 }

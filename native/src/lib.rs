@@ -57,28 +57,48 @@ fn secure_zeroize(data: &Bound<'_, PyByteArray>) -> PyResult<()> {
 
 #[pyfunction]
 #[pyo3(signature = (key, plaintext, aad=None))]
-fn aes_gcm_encrypt(py: Python<'_>, key: &[u8], plaintext: &[u8], aad: Option<&[u8]>) -> PyResult<BytesOut> {
+fn aes_gcm_encrypt(
+    py: Python<'_>,
+    key: &[u8],
+    plaintext: &[u8],
+    aad: Option<&[u8]>,
+) -> PyResult<BytesOut> {
     let out = symmetric::aes_gcm_encrypt(key, plaintext, aad.unwrap_or(&[])).map_err(err)?;
     Ok(as_bytes(py, &out))
 }
 
 #[pyfunction]
 #[pyo3(signature = (key, data, aad=None))]
-fn aes_gcm_decrypt(py: Python<'_>, key: &[u8], data: &[u8], aad: Option<&[u8]>) -> PyResult<BytesOut> {
+fn aes_gcm_decrypt(
+    py: Python<'_>,
+    key: &[u8],
+    data: &[u8],
+    aad: Option<&[u8]>,
+) -> PyResult<BytesOut> {
     let out = symmetric::aes_gcm_decrypt(key, data, aad.unwrap_or(&[])).map_err(err)?;
     Ok(as_bytes(py, &out))
 }
 
 #[pyfunction]
 #[pyo3(signature = (key, plaintext, aad=None))]
-fn chacha20_encrypt(py: Python<'_>, key: &[u8], plaintext: &[u8], aad: Option<&[u8]>) -> PyResult<BytesOut> {
+fn chacha20_encrypt(
+    py: Python<'_>,
+    key: &[u8],
+    plaintext: &[u8],
+    aad: Option<&[u8]>,
+) -> PyResult<BytesOut> {
     let out = symmetric::chacha_encrypt(key, plaintext, aad.unwrap_or(&[])).map_err(err)?;
     Ok(as_bytes(py, &out))
 }
 
 #[pyfunction]
 #[pyo3(signature = (key, data, aad=None))]
-fn chacha20_decrypt(py: Python<'_>, key: &[u8], data: &[u8], aad: Option<&[u8]>) -> PyResult<BytesOut> {
+fn chacha20_decrypt(
+    py: Python<'_>,
+    key: &[u8],
+    data: &[u8],
+    aad: Option<&[u8]>,
+) -> PyResult<BytesOut> {
     let out = symmetric::chacha_decrypt(key, data, aad.unwrap_or(&[])).map_err(err)?;
     Ok(as_bytes(py, &out))
 }
@@ -134,7 +154,12 @@ fn mldsa_keypair(py: Python<'_>, variant: &str) -> PyResult<(BytesOut, BytesOut)
 
 #[pyfunction]
 #[pyo3(signature = (private_key, message, variant = "mldsa65"))]
-fn mldsa_sign(py: Python<'_>, private_key: &[u8], message: &[u8], variant: &str) -> PyResult<BytesOut> {
+fn mldsa_sign(
+    py: Python<'_>,
+    private_key: &[u8],
+    message: &[u8],
+    variant: &str,
+) -> PyResult<BytesOut> {
     let v = MlDsaVariant::from_str(variant).map_err(err)?;
     let sig = dsa::mldsa_sign(v, private_key, message).map_err(err)?;
     Ok(as_bytes(py, &sig))
@@ -142,7 +167,12 @@ fn mldsa_sign(py: Python<'_>, private_key: &[u8], message: &[u8], variant: &str)
 
 #[pyfunction]
 #[pyo3(signature = (public_key, message, signature, variant = "mldsa65"))]
-fn mldsa_verify(public_key: &[u8], message: &[u8], signature: &[u8], variant: &str) -> PyResult<bool> {
+fn mldsa_verify(
+    public_key: &[u8],
+    message: &[u8],
+    signature: &[u8],
+    variant: &str,
+) -> PyResult<bool> {
     let v = MlDsaVariant::from_str(variant).map_err(err)?;
     dsa::mldsa_verify(v, public_key, message, signature).map_err(err)
 }
@@ -179,7 +209,12 @@ fn ed25519_public_from_private(py: Python<'_>, private_key: &[u8]) -> PyResult<B
 // ---------------------------------------------------------------------------
 
 #[pyfunction]
-fn envelope_build_header(py: Python<'_>, algo: &str, nonce: &[u8], aad: &[u8]) -> PyResult<BytesOut> {
+fn envelope_build_header(
+    py: Python<'_>,
+    algo: &str,
+    nonce: &[u8],
+    aad: &[u8],
+) -> PyResult<BytesOut> {
     let algo = match algo.to_ascii_lowercase().as_str() {
         "aes" | "aes-gcm" | "aes256gcm" => Algo::AesGcm,
         "chacha" | "chacha20" | "chacha20poly1305" => Algo::ChaCha20Poly1305,
@@ -201,7 +236,13 @@ fn envelope_parse_header(
     data: &[u8],
 ) -> PyResult<(u8, u8, BytesOut, BytesOut, usize)> {
     let h = envelope::parse_header(data).map_err(err)?;
-    Ok((h.algo.id(), h.version, as_bytes(py, &h.aad), as_bytes(py, &h.nonce), h.ct_offset))
+    Ok((
+        h.algo.id(),
+        h.version,
+        as_bytes(py, &h.aad),
+        as_bytes(py, &h.nonce),
+        h.ct_offset,
+    ))
 }
 
 // ---------------------------------------------------------------------------
