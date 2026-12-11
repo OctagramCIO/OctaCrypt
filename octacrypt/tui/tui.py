@@ -303,11 +303,22 @@ def menu_dir_decrypt():
         info(f"Archivos : {files}")
         info(f"Tamano   : {fmt_bytes(total)}")
     except FileNotFoundError as e:
-        error(f"Manifiesto no encontrado. El directorio fue cifrado con OctaCrypt? ({e})")
+        error(f"Manifiesto o archivo cifrado no encontrado: {e}")
+    except ValueError as e:
+        if "legacy" in str(e).lower() or "v1" in str(e).lower():
+            error(
+                "Manifiesto antiguo v1 rechazado por seguridad. "
+                "Utiliza la CLI con --allow-legacy solo si "
+                "confias en el origen del archivo."
+            )
+        else:
+            error(
+                "No se pudo descifrar. Comprueba la contrasena "
+                "y la integridad de los archivos."
+            )
     except Exception as e:
-        error(f"No se pudo descifrar. Verifica la contrasena. ({type(e).__name__})")
+        error(f"No se pudo completar el descifrado ({type(e).__name__}).")
     pause()
-
 
 def menu_message():
     console.print(Panel("[bold green]Cifrar / Descifrar Mensaje[/bold green]", box=box.ROUNDED))
